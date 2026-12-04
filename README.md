@@ -8,7 +8,7 @@ The embedded gemspec name must be present and its version must match the semrel 
 ```yaml
 plugins:
   - uses: "@semrel/publisher-rubygems"
-    phase: publish
+    phase: release
     args:
       file: pkg/example.gem
 ```
