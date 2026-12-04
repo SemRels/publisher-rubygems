@@ -3,6 +3,8 @@
 
 Publishes a prebuilt `.gem` using `gem push`. Authenticate RubyGems in advance using its normal credentials or `GEM_HOST_API_KEY`; the plugin does not put credentials in command-line arguments.
 
+Use the native binary with RubyGems installed on `PATH`. No container image is published.
+
 The embedded gemspec name must be present and its version must match the semrel release version. RubyGems converts hyphens to `.pre.` in gem versions, so `1.2.3-rc.1` is expected as `1.2.3.pre.rc.1`. SemVer build metadata is rejected because RubyGems does not support it.
 
 ```yaml
