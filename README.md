@@ -11,12 +11,21 @@ using its normal credentials or `GEM_HOST_API_KEY`; the plugin does not put
 credentials in command-line arguments.
 
 This plugin is distributed as the standalone Go binary
-`semrel-plugin-publisher-rubygems`. Semrel executes the binary as a subprocess,
-provides plugin configuration through `SEMREL_PLUGIN_*` environment variables,
-provides release context through `SEMREL_*` environment variables, reads
-standard output, and treats exit code `0` as success and any non-zero exit code
-as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your
-`$PATH`.
+`semrel-plugin-publisher-rubygems`. Semrel starts the binary and talks to it
+over the semrel gRPC plugin protocol: the plugin receives the release context
+and its `args:` from `.semrel.yaml` and reports the result back to semrel.
+Install the binary in `~/.semrel/plugins/` or anywhere on your `$PATH`.
+
+## Protocol
+
+The plugin speaks only the semrel gRPC plugin protocol
+([ADR-001](https://github.com/SemRels/semrel/blob/main/docs/adr/ADR-001-grpc-plugin-transport.md),
+hashicorp/go-plugin) and serves `PublisherPlugin.Publish`. It requires a semrel
+core with gRPC plugin support
+([SemRels/semrel#432](https://github.com/SemRels/semrel/pull/432)). The legacy
+`SEMREL_*` environment/stdout/exit-code protocol is no longer supported:
+running the binary directly prints a hint and exits with code 2. Use
+`plugin --version` to print the plugin version.
 
 ## Installation
 
@@ -67,22 +76,21 @@ plugins:
 
 ## Options
 
-Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
-passes each entry to the plugin as the environment variable shown in the table,
-so you can also set that variable directly (for example in your CI environment)
-instead of using `args`.
+Every option can be set as an entry under `args` in `.semrel.yaml`. You can
+also set the environment variable shown in the table in the environment semrel
+runs in (for example in your CI environment). `args` take precedence over the
+environment variable.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
 | `file` | `SEMREL_PLUGIN_FILE` | Required | Path to the prebuilt `.gem` file. | - |
 
-## `SEMREL_*` release context used
+## Release context used
 
-| Variable | Description |
+| Field | Description |
 | --- | --- |
-| `SEMREL_VERSION` | Release version; a leading `v` is removed. |
-| `SEMREL_NEXT_VERSION` | Used when `SEMREL_VERSION` is empty; a leading `v` is removed. |
-| `SEMREL_DRY_RUN` | Boolean. When true, the plugin validates its inputs and prints the command instead of running it. An unparsable value is an error. |
+| version | Release version; a leading `v` is removed. |
+| dry-run | When true, the plugin validates its inputs and reports the command instead of running it. |
 
 ## Behavior
 
@@ -91,8 +99,16 @@ version. RubyGems converts hyphens to `.pre.` in gem versions, so `1.2.3-rc.1`
 is expected as `1.2.3.pre.rc.1`. SemVer build metadata is rejected because
 RubyGems does not support it.
 
-With `SEMREL_DRY_RUN=true` the plugin validates the gem metadata and prints the
-command without running RubyGems or publishing.
+In dry-run mode the plugin validates the gem metadata and reports the command
+without running RubyGems or publishing. After a successful push the `Publish`
+response lists the gem file name in `published`.
+
+Try the plugin manually with `semrel plugin call`:
+
+```bash
+semrel plugin call publisher-rubygems --phase release --version 1.2.3 \
+  --arg file=pkg/example-1.2.3.gem --dry-run
+```
 
 ## License
 
